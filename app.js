@@ -10,6 +10,12 @@
 
 'use strict';
 
+/* Skolappar's snippet (kotten.js from skolappar.org): rounds for a teacher's class mode.
+   A round is one game to the goal; its result is the share of the child's taps (sticks
+   counted, stones jumped to) that were right at the first try. */
+const report = (name, value) => window.skolappar?.event(name, value);
+let rattTryck = 0;
+
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 
@@ -227,6 +233,8 @@ function nyttSpel() {
   G.target = -1; G.hop = null; G.timers = []; G.conf = [];
   G.misses = 0; G.flyttTips = 0; G.kottenKlar = false; G.lastFel = -9;
   G.t = (performance.now() - T0) / 1000;
+  rattTryck = 0;
+  report('round_start');
   speak(ROST.start, true);
   later(1.8, () => { if (G.screen === 'spel' && G.fas === 'kast') speak(ROST.hjalp, true); });
 }
@@ -337,6 +345,7 @@ function afterHop() {
 
 function fest() {
   G.screen = 'fest';
+  report('round_done', rattTryck + G.misses ? Math.round(100 * rattTryck / (rattTryck + G.misses)) : 100);
   G.festT = G.t;
   G.hop = null;
   G.timers = [];
@@ -849,12 +858,14 @@ function stickTap(i) {
   if (!s.ljus) {
     s.wig = G.t;
     G.misses++;
+    report('hint');
     SND.fel();
     speak(ROST.mage, true);
     return;
   }
   if (s.raknad) { speak(ROST.num[clamp((s.ord || 1) - 1, 0, 4)], true); return; }
   G.raknade++;
+  rattTryck++;
   s.raknad = true;
   s.ord = G.raknade;
   SND.plock();
@@ -884,9 +895,11 @@ function onDown(x, y) {
     if (id.indexOf('sten') === 0 && G.fas === 'flytta' && G.tur === 'barn') {
       const i = Number(id.slice(4));
       if (i === G.target) {
+        rattTryck++;
         hopStart('barn');
       } else {
         G.misses++;
+        report('hint');
         SND.fel();
         if (G.t - G.lastFel > 1.2) { speak(ROST.felSten, true); G.lastFel = G.t; }
       }
